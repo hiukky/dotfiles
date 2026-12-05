@@ -70,7 +70,6 @@ Install-App -Name "Spotify" -MsstoreId "9NCBCSZSJRSB"
 Install-App -Name "Microsoft Teams" -MsstoreId "XP8BT8DW290MPQ"
 Install-App -Name "VLC" -MsstoreId "XPDM1ZW6815MQM"
 Install-App -Name "CapCut" -MsstoreId "XP9KN75RRB9NHS"
-Install-App -Name "FxSound" -MsstoreId "XP8JK4TBQ03LZ4"
 
 # Utilities
 Install-App -Name "WinRAR" -WingetId "RARLab.WinRAR"
