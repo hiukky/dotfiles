@@ -1,0 +1,46 @@
+# balanced -- stable plus TextureQuality 2 and aniso 16x (VRAM target 6.2-6.5 GB). UNVERIFIED:
+# written 2026-12-06 after textures (TextureQuality 1, scale 0.85) hit 7.1 GB VRAM and lowered 1% lows ~47 -> 44.
+# Call of Duty (cod26) graphics preset: only the keys that define it, merged into
+# players/s.1.0.cod26.txt by `cod-preset apply`. Format: Key@N = value.
+# Machine: Ryzen 7 5700G, RTX 4060 Ti 8 GB, 2560x1440 @ 180 Hz, CPU-limited.
+# Notes: TextureQuality is inverted (0 = highest resolution, 3 = lowest).
+#        VideoMemoryScaleMP is a fraction of the OS VRAM budget (7181 MB here), not of 8 GB.
+AATechniquePreferredMP@0 = DLSS
+AmbientLightingQuality@0 = Low
+CapFps@0 = true
+DLSSFrameGeneration@0 = false
+DLSSModeMP@0 = DLSS
+DLSSModeMP@1 = DLSS
+DLSSModelUI@0 = TRANSFORMER
+DLSSPerfModeMP@0 = Maximum Performance
+DLSSSharpnessMP@0 = 0.500000
+DeferredPhysics@0 = Low Quality
+DisableHWChangeDetection@0 = true
+MaxFpsInGame@0 = 250
+ModelQuality@0 = Low Quality
+MotionBlur@0 = Off
+NvidiaReflex@0 = Enabled + boost
+ParticleQuality@0 = low
+RecommendedSet@0 = true
+ResolutionMultiplier@0 = 100
+SSRQuality@0 = Off
+SSRQuality@1 = Off
+ScreenSpaceShadowQuality@0 = Off
+ShaderQuality@0 = Low
+ShadingQuality@0 = Low
+ShadowQuality@0 = Very_Low
+SustainabilityReduceQualityIdle@0 = off
+SustainabilityReduceQualityIdle@1 = off
+TerrainQuality@0 = Low
+Tessellation@0 = 0_Off
+TextureFilter@0 = aniso 16x
+TextureQuality@0 = 2
+VSyncInMenu@0 = disabled
+VideoMemoryScaleMP@0 = 0.800000
+VolumetricQuality@0 = QUALITY_LOW
+VolumetricQuality@1 = QUALITY_LOW
+WaterCausticsMode@0 = Off
+WaterWaveWetness@0 = false
+WeaponMotionBlur@0 = false
+WeatherGridVolumesQuality@0 = Low
+WorldStreamingQuality@0 = Low

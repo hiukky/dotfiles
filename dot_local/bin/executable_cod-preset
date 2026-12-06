@@ -1,0 +1,126 @@
+#!/bin/bash
+# cod-preset -- list, inspect and apply Call of Duty graphics presets (WSL, Windows host).
+#
+# A preset is a short file of `Key@N = value` lines (see
+# .chezmoitemplates/cod-presets/) kept in
+# %LOCALAPPDATA%\Activision\Call of Duty\players\_presets\<name>.preset.
+# `apply` merges only those keys into the live config players\s.1.0.cod26.txt
+# and leaves every other line (volume, sensitivity, hashes, driver strings)
+# as the game wrote it.
+#
+#   cod-preset list              presets available
+#   cod-preset show  <name>      the preset's keys
+#   cod-preset diff  <name>      what differs between the live config and the preset
+#   cod-preset apply <name>      back up the live config, then merge the preset into it
+#
+# The game rewrites the live file when it exits, so apply refuses while cod.exe runs.
+# COD_PLAYERS_DIR overrides the players directory (used for testing).
+set -euo pipefail
+
+usage() { sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+
+if [ -n "${COD_PLAYERS_DIR:-}" ]; then
+  PLAYERS="$COD_PLAYERS_DIR"
+else
+  if ! grep -qi microsoft /proc/version 2>/dev/null || ! command -v cmd.exe >/dev/null 2>&1; then
+    echo "cod-preset needs WSL with the Windows host (or COD_PLAYERS_DIR)." >&2; exit 1
+  fi
+  LOCAL_APP_DATA="$(wslpath "$(cmd.exe /c "echo %LOCALAPPDATA%" 2>/dev/null | tr -d '\r\n')")"
+  PLAYERS="$LOCAL_APP_DATA/Activision/Call of Duty/players"
+fi
+LIVE="$PLAYERS/s.1.0.cod26.txt"
+PRESETS="$PLAYERS/_presets"
+
+cmd="${1:-}"; name="${2:-}"
+[ -n "$cmd" ] || usage 1
+
+preset_file() {
+  [ -n "$name" ] || { echo "Missing preset name." >&2; usage 1 >&2; }
+  local f="$PRESETS/$name.preset"
+  [ -f "$f" ] || { echo "No preset '$name' in $PRESETS (try: cod-preset list)." >&2; exit 1; }
+  printf '%s' "$f"
+}
+
+# merge.py <live> <preset> <diff|apply>: shared by diff and apply so they agree.
+merge() {
+  python3 -I - "$LIVE" "$1" "$2" <<'PY'
+import re, sys
+live, preset, mode = sys.argv[1:4]
+want = {}
+for line in open(preset, encoding="utf-8"):
+    line = line.rstrip("\r\n")
+    if not line or line.startswith("#"):
+        continue
+    key, sep, value = line.partition(" = ")
+    if not sep or key.count("@") != 1 or not key.split("@")[1].isdigit():
+        sys.exit(f"bad preset line (want 'Key@N = value'): {line!r}")
+    want[key] = value.rstrip()
+
+text = open(live, encoding="utf-8", errors="surrogateescape", newline="").read()
+changed, missing = [], []
+for key, value in want.items():
+    name, at = key.split("@")
+    pat = re.compile(r"^(" + re.escape(name) + "@" + re.escape(at) + r";\d+;\d+ = )([^\r\n]*?)( //[^\r\n]*)?(?=\r?$)", re.M)
+    m = pat.search(text)
+    if not m:
+        missing.append(key)
+        continue
+    if m.group(2) != value:
+        changed.append((key, m.group(2), value))
+        if mode == "apply":
+            text = text[:m.start(2)] + value + text[m.end(2):]
+for key, old, new in changed:
+    print(f"  {key}: {old} -> {new}")
+for key in missing:
+    print(f"  {key}: not in the live config (skipped)")
+print(f"{len(changed)} differ, {len(missing)} missing, {len(want) - len(changed) - len(missing)} already match")
+if mode == "apply" and changed:
+    import os
+    tmp = live + ".cod-preset.tmp"
+    with open(tmp, "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, live)
+PY
+}
+
+case "$cmd" in
+  list)
+    [ -d "$PRESETS" ] || { echo "No presets directory at $PRESETS"; exit 0; }
+    for f in "$PRESETS"/*.preset; do
+      [ -e "$f" ] || continue
+      printf '%-12s %s\n' "$(basename "$f" .preset)" "$(sed -n '1s/^# [^ ]* -- //p' "$f")"
+    done ;;
+  show)
+    f="$(preset_file)"
+    cat "$f" ;;
+  diff)
+    f="$(preset_file)"
+    [ -f "$LIVE" ] || { echo "No live config at $LIVE (start the game once)." >&2; exit 1; }
+    merge "$f" diff ;;
+  apply)
+    f="$(preset_file)"
+    [ -f "$LIVE" ] || { echo "No live config at $LIVE (start the game once)." >&2; exit 1; }
+    if [ -z "${COD_PLAYERS_DIR:-}" ]; then
+      command -v tasklist.exe >/dev/null 2>&1 || { echo "tasklist.exe not found: cannot tell whether the game is running." >&2; exit 1; }
+      running="$(tasklist.exe /FI "IMAGENAME eq cod.exe" /NH 2>/dev/null | tr -d '\r')" \
+        || { echo "tasklist.exe failed: cannot tell whether the game is running." >&2; exit 1; }
+      if printf '%s' "$running" | grep -qi '^cod.exe'; then
+        echo "cod.exe is running: close the game first, it rewrites the config on exit." >&2; exit 1
+      fi
+    fi
+    if merge "$f" diff | tail -n 1 | grep -q '^0 differ'; then
+      echo "Already matches '$name': nothing to apply."; exit 0
+    fi
+    backup="$PLAYERS/_backup_$(date +%Y%m%d-%H%M%S)_pre-$name"
+    [ ! -e "$backup" ] || { echo "Backup $backup already exists." >&2; exit 1; }
+    mkdir -p "$backup"
+    cp -p "$LIVE" "$backup/s.1.0.cod26.txt"
+    echo "Backup: $backup"
+    merge "$f" apply ;;
+  -h|--help|help)
+    usage 0 ;;
+  *)
+    usage 1 >&2 ;;
+esac

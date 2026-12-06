@@ -1,0 +1,38 @@
+#!/bin/bash
+set -euo pipefail
+
+# Call of Duty graphics presets, kept in .chezmoitemplates/cod-presets/ and
+# written to the Windows host next to the game's own config, in
+# %LOCALAPPDATA%\Activision\Call of Duty\players\_presets\<name>.preset. That
+# directory is outside $HOME, so it is a script's job and not a dotfile's.
+#
+# These are copies only: nothing here changes the game's live config
+# (players\s.1.0.cod26.txt). The game rewrites that file on exit, so applying
+# a preset is `cod-preset apply <name>` (dot_local/bin/executable_cod-preset),
+# with the game closed and a backup taken first.
+#
+# `run_onchange_` so editing a preset in the repo re-writes it, and a preset
+# the user saved by hand under another name in that directory is left alone.
+if ! grep -qi microsoft /proc/version 2>/dev/null; then
+  exit 0
+fi
+
+if ! command -v cmd.exe >/dev/null 2>&1; then
+  exit 0
+fi
+
+LOCAL_APP_DATA="$(wslpath "$(cmd.exe /c "echo %LOCALAPPDATA%" 2>/dev/null | tr -d '\r\n')")"
+DIR="$LOCAL_APP_DATA/Activision/Call of Duty/players/_presets"
+mkdir -p "$DIR"
+
+cat > "$DIR/stable.preset" <<'EOF'
+{{- template "cod-presets/stable.preset" . -}}
+EOF
+
+cat > "$DIR/textures.preset" <<'EOF'
+{{- template "cod-presets/textures.preset" . -}}
+EOF
+
+cat > "$DIR/balanced.preset" <<'EOF'
+{{- template "cod-presets/balanced.preset" . -}}
+EOF
