@@ -18,27 +18,28 @@ CARD="NVIDIA GeForce RTX 4060 Ti"
 LOOKUP="https://gfwsl.geforce.com/services_toolkit/services/com/nvidia/services/AjaxDriverService.php?func=DriverManualLookup&psid=127&pfid=1022&osID=135&languageCode=1046&beta=0&isWHQL=1&dltype=-1&dch=1&upCRD=0&qnf=0&sort1=0&numberOfResults=1"
 
 # PIN holds the host on exactly this release, and is also what a downgrade
-# installs; empty follows the newest. Set to 617.42 since 2026-12-06: the
-# 621.x branch (621.01 through 621.47) was crashing this card with GPU TDRs
-# in Warzone (eight crash reports on 621.01 and 621.40) and users report the
-# same freezes and stutter across the branch; 617.42 is the release they roll
-# back to. Clear it to follow the newest again once a fixed branch is out.
-# The package URL follows NVIDIA's fixed naming and is Authenticode-checked
-# below like any other.
-PIN="617.42"
+# installs; empty follows the newest. Empty again since 2026-12-06: pinned to
+# 617.42 for a few hours as a test (the 621.x branch had produced eight
+# Warzone GPU TDR crash reports on 621.01 and 621.40), and the rollback did
+# not improve FPS. Set it to a release number to hold the host there; the
+# package URL follows NVIDIA's fixed naming and is Authenticode-checked below.
+PIN=""
 
 if ! grep -qi microsoft /proc/version 2>/dev/null || ! command -v powershell.exe >/dev/null 2>&1; then
   exit 0
 fi
 
-# WSL exposes the Windows driver's nvidia-smi here.
-NVIDIA_SMI="$(command -v nvidia-smi || echo /usr/lib/wsl/lib/nvidia-smi)"
+# The Windows binary is the source of truth for the host driver. WSL's own
+# /usr/lib/wsl/lib/nvidia-smi is only a fallback: it segfaults (exit 139)
+# once the host driver changes, until WSL is restarted, which made this
+# script fail right after it had installed a driver.
+NVIDIA_SMI="$(command -v nvidia-smi.exe || command -v nvidia-smi || echo /usr/lib/wsl/lib/nvidia-smi)"
 if [ ! -x "$NVIDIA_SMI" ]; then
   echo "No NVIDIA driver visible from WSL; skipping the Game Ready driver."
   exit 0
 fi
 
-IFS=, read -r name installed < <("$NVIDIA_SMI" --query-gpu=name,driver_version --format=csv,noheader | head -1)
+IFS=, read -r name installed < <("$NVIDIA_SMI" --query-gpu=name,driver_version --format=csv,noheader | tr -d '\r' | head -1)
 installed="${installed// /}"
 if [ "$name" != "$CARD" ]; then
   echo "GPU is $name, not $CARD; skipping the Game Ready driver (update the lookup IDs in this script)."
@@ -104,7 +105,7 @@ Write-Host ("NVIDIA installer exited with " + $p.ExitCode + ".")
 '
 cd - >/dev/null
 
-now="$("$NVIDIA_SMI" --query-gpu=driver_version --format=csv,noheader | head -1 | tr -d ' ')"
+now="$("$NVIDIA_SMI" --query-gpu=driver_version --format=csv,noheader | head -1 | tr -d ' \r')"
 if [ "$now" != "$latest" ]; then
   echo "The NVIDIA driver is still $now after installing $latest; the installer log is under C:\\ProgramData\\NVIDIA Corporation\\Installer2." >&2
   exit 1
