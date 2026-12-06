@@ -17,6 +17,16 @@ set -euo pipefail
 CARD="NVIDIA GeForce RTX 4060 Ti"
 LOOKUP="https://gfwsl.geforce.com/services_toolkit/services/com/nvidia/services/AjaxDriverService.php?func=DriverManualLookup&psid=127&pfid=1022&osID=135&languageCode=1046&beta=0&isWHQL=1&dltype=-1&dch=1&upCRD=0&qnf=0&sort1=0&numberOfResults=1"
 
+# PIN holds the host on exactly this release, and is also what a downgrade
+# installs; empty follows the newest. Set to 617.42 since 2026-12-06: the
+# 621.x branch (621.01 through 621.47) was crashing this card with GPU TDRs
+# in Warzone (eight crash reports on 621.01 and 621.40) and users report the
+# same freezes and stutter across the branch; 617.42 is the release they roll
+# back to. Clear it to follow the newest again once a fixed branch is out.
+# The package URL follows NVIDIA's fixed naming and is Authenticode-checked
+# below like any other.
+PIN="617.42"
+
 if ! grep -qi microsoft /proc/version 2>/dev/null || ! command -v powershell.exe >/dev/null 2>&1; then
   exit 0
 fi
@@ -35,15 +45,27 @@ if [ "$name" != "$CARD" ]; then
   exit 0
 fi
 
-latest_json="$(curl -fsSL -A "Mozilla/5.0" "$LOOKUP")"
-latest="$(jq -r '.IDS[0].downloadInfo.Version' <<<"$latest_json")"
-url="$(jq -r '.IDS[0].downloadInfo.DownloadURL' <<<"$latest_json")"
+if [ -n "$PIN" ]; then
+  latest="$PIN"
+  url="https://us.download.nvidia.com/Windows/$PIN/$PIN-desktop-win10-win11-64bit-international-dch-whql.exe"
+else
+  latest_json="$(curl -fsSL -A "Mozilla/5.0" "$LOOKUP")"
+  latest="$(jq -r '.IDS[0].downloadInfo.Version' <<<"$latest_json")"
+  url="$(jq -r '.IDS[0].downloadInfo.DownloadURL' <<<"$latest_json")"
+fi
 case "$url" in
   https://*.download.nvidia.com/*) ;;
   *) echo "NVIDIA lookup returned an unexpected download URL: $url" >&2; exit 1 ;;
 esac
 
-if [ "$(printf '%s\n%s\n' "$latest" "$installed" | sort -V | tail -1)" = "$installed" ]; then
+# Pinned: only the exact release counts as current, so a newer driver
+# (Windows Update, a hand install) is brought back down to the pin.
+if [ -n "$PIN" ]; then
+  if [ "$installed" = "$PIN" ]; then
+    echo "NVIDIA Game Ready driver $installed matches the pin."
+    exit 0
+  fi
+elif [ "$(printf '%s\n%s\n' "$latest" "$installed" | sort -V | tail -1)" = "$installed" ]; then
   echo "NVIDIA Game Ready driver $installed is current."
   exit 0
 fi
