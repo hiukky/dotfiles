@@ -1,5 +1,5 @@
-# balanced -- stable plus TextureQuality 2 and aniso 16x (VRAM target 6.2-6.5 GB). UNVERIFIED:
-# written 2026-12-06 after textures (TextureQuality 1, scale 0.85) hit 7.1 GB VRAM and lowered 1% lows ~47 -> 44.
+# balanced -- RECOMMENDED. stable plus TextureQuality 2 and aniso 16x. MEASURED 2026-12-06/07:
+# ~2 h, 4-min windows: avg 77-84 FPS, 1% low 50-56 (stable 47-58, textures 44-47); VRAM up to 7.0 GB; sharper distance than stable.
 # Call of Duty (cod26) graphics preset: only the keys that define it, merged into
 # players/s.1.0.cod26.txt by `cod-preset apply`. Format: Key@N = value.
 # Machine: Ryzen 7 5700G, RTX 4060 Ti 8 GB, 2560x1440 @ 180 Hz, CPU-limited.
