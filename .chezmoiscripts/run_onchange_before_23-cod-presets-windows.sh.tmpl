@@ -26,13 +26,13 @@ DIR="$LOCAL_APP_DATA/Activision/Call of Duty/players/_presets"
 mkdir -p "$DIR"
 
 cat > "$DIR/stable.preset" <<'EOF'
-{{- template "cod-presets/stable.preset" . -}}
+{{ template "cod-presets/stable.preset" . -}}
 EOF
 
 cat > "$DIR/textures.preset" <<'EOF'
-{{- template "cod-presets/textures.preset" . -}}
+{{ template "cod-presets/textures.preset" . -}}
 EOF
 
 cat > "$DIR/balanced.preset" <<'EOF'
-{{- template "cod-presets/balanced.preset" . -}}
+{{ template "cod-presets/balanced.preset" . -}}
 EOF
