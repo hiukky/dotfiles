@@ -75,7 +75,7 @@ Install-App -Name "CapCut" -MsstoreId "XP9KN75RRB9NHS"
 Install-App -Name "WinRAR" -WingetId "RARLab.WinRAR"
 Install-App -Name "TranslucentTB" -WingetId "CharlesMilette.TranslucentTB"
 # Not on the Microsoft Store under its own publisher (listings there are
-# third-party repackages), so winget's community repo it is.
+# third-party repackages), so the winget community repo it is.
 Install-App -Name "qBittorrent" -WingetId "qBittorrent.qBittorrent"
 
 # Peripherals
@@ -88,7 +88,12 @@ Install-App -Name "Corsair iCUE" -WingetId "Corsair.iCUE.5"
 Install-App -Name "Anki" -WingetId "Anki.Anki"
 Install-App -Name "Binance" -WingetId "BinanceTech.Binance"
 Install-App -Name "EA app" -WingetId "ElectronicArts.EADesktop"
+# winget still ships the legacy machine-wide MSI (1.3.x). On first launch it
+# migrates itself to the new per-user launcher under LOCALAPPDATA (0.x, same
+# winget id), uninstalling the MSI on the way -- expect that prompt. The pin
+# stops winget upgrade from seeing 1.3.x as newer and reinstalling the MSI.
 Install-App -Name "Epic Games Launcher" -WingetId "EpicGames.EpicGamesLauncher"
+winget pin add --id EpicGames.EpicGamesLauncher --exact --force --disable-interactivity *> $null
 Install-App -Name "OneDrive" -WingetId "Microsoft.OneDrive"
 Install-App -Name "Outlook" -MsstoreId "9NRX63209R7B"
 Install-App -Name "WinDirStat" -MsstoreId "9PH1GL95P3WF"
