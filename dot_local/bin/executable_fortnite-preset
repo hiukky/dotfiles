@@ -1,0 +1,142 @@
+#!/bin/bash
+# fortnite-preset -- list, inspect and apply Fortnite graphics presets (WSL, Windows host).
+#
+# A preset is a short INI fragment ([Section] headers, then Key=Value lines;
+# see .chezmoitemplates/fortnite-presets/) kept in
+# %LOCALAPPDATA%\FortniteGame\Saved\Config\WindowsClient\_presets\<name>.preset.
+# `apply` replaces only those keys in the live GameUserSettings.ini and leaves
+# every other line (account, volume, keybinds, benchmarks) as the game wrote it.
+#
+#   fortnite-preset list              presets available
+#   fortnite-preset show  <name>      the preset's keys
+#   fortnite-preset diff  <name>      what differs between the live config and the preset
+#   fortnite-preset apply <name>      back up the live config, then merge the preset into it
+#
+# The game rewrites the live file when it exits, so apply refuses while Fortnite runs.
+# FORTNITE_CONFIG_DIR overrides the WindowsClient directory (used for testing).
+set -euo pipefail
+
+usage() { sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+
+if [ -n "${FORTNITE_CONFIG_DIR:-}" ]; then
+  CONFIG="$FORTNITE_CONFIG_DIR"
+else
+  if ! grep -qi microsoft /proc/version 2>/dev/null || ! command -v cmd.exe >/dev/null 2>&1; then
+    echo "fortnite-preset needs WSL with the Windows host (or FORTNITE_CONFIG_DIR)." >&2; exit 1
+  fi
+  LOCAL_APP_DATA="$(wslpath "$(cmd.exe /c "echo %LOCALAPPDATA%" 2>/dev/null | tr -d '\r\n')")"
+  CONFIG="$LOCAL_APP_DATA/FortniteGame/Saved/Config/WindowsClient"
+fi
+LIVE="$CONFIG/GameUserSettings.ini"
+PRESETS="$CONFIG/_presets"
+
+cmd="${1:-}"; name="${2:-}"
+[ -n "$cmd" ] || usage 1
+
+preset_file() {
+  [ -n "$name" ] || { echo "Missing preset name." >&2; usage 1 >&2; }
+  local f="$PRESETS/$name.preset"
+  [ -f "$f" ] || { echo "No preset '$name' in $PRESETS (try: fortnite-preset list)." >&2; exit 1; }
+  printf '%s' "$f"
+}
+
+# merge <preset> <diff|apply>: shared by diff and apply so they agree.
+merge() {
+  python3 -I - "$LIVE" "$1" "$2" <<'PY'
+import os, re, sys
+live, preset, mode = sys.argv[1:4]
+
+want, section = [], None
+for line in open(preset, encoding="utf-8"):
+    line = line.strip()
+    if not line or line.startswith("#"):
+        continue
+    if line.startswith("[") and line.endswith("]"):
+        section = line
+        continue
+    key, sep, value = line.partition("=")
+    if not sep or section is None or not key:
+        sys.exit(f"bad preset line (want 'Key=Value' under a [Section]): {line!r}")
+    want.append((section, key, value))
+
+text = open(live, encoding="utf-8", errors="surrogateescape", newline="").read()
+lines = text.splitlines(keepends=True)
+
+def find(section, key):
+    current = None
+    for i, raw in enumerate(lines):
+        stripped = raw.rstrip("\r\n")
+        if stripped.startswith("[") and stripped.endswith("]"):
+            current = stripped
+        elif current == section and stripped.startswith(key + "="):
+            return i
+    return None
+
+changed, missing = [], []
+for section, key, value in want:
+    i = find(section, key)
+    if i is None:
+        missing.append(f"{section} {key}")
+        continue
+    raw = lines[i]
+    body = raw.rstrip("\r\n")
+    old = body[len(key) + 1:]
+    if old != value:
+        changed.append((f"{section} {key}", old, value))
+        lines[i] = f"{key}={value}" + raw[len(body):]
+
+for key, old, new in changed:
+    print(f"  {key}: {old} -> {new}")
+for key in missing:
+    print(f"  {key}: not in the live config (skipped)")
+print(f"{len(changed)} differ, {len(missing)} missing, {len(want) - len(changed) - len(missing)} already match")
+
+if mode == "apply" and changed:
+    tmp = live + ".fortnite-preset.tmp"
+    with open(tmp, "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
+        f.write("".join(lines))
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, live)
+PY
+}
+
+case "$cmd" in
+  list)
+    [ -d "$PRESETS" ] || { echo "No presets directory at $PRESETS"; exit 0; }
+    for f in "$PRESETS"/*.preset; do
+      [ -e "$f" ] || continue
+      printf '%-12s %s\n' "$(basename "$f" .preset)" "$(sed -n '1s/^# [^ ]* -- //p' "$f")"
+    done ;;
+  show)
+    f="$(preset_file)"
+    cat "$f" ;;
+  diff)
+    f="$(preset_file)"
+    [ -f "$LIVE" ] || { echo "No live config at $LIVE (start the game once)." >&2; exit 1; }
+    merge "$f" diff ;;
+  apply)
+    f="$(preset_file)"
+    [ -f "$LIVE" ] || { echo "No live config at $LIVE (start the game once)." >&2; exit 1; }
+    if [ -z "${FORTNITE_CONFIG_DIR:-}" ]; then
+      command -v tasklist.exe >/dev/null 2>&1 || { echo "tasklist.exe not found: cannot tell whether the game is running." >&2; exit 1; }
+      running="$(tasklist.exe /FI "IMAGENAME eq FortniteClient-Win64-Shipping.exe" /NH 2>/dev/null | tr -d '\r')" \
+        || { echo "tasklist.exe failed: cannot tell whether the game is running." >&2; exit 1; }
+      if printf '%s' "$running" | grep -qi '^FortniteClient-Win64-Shipping.exe'; then
+        echo "Fortnite is running: close the game first, it rewrites the config on exit." >&2; exit 1
+      fi
+    fi
+    if merge "$f" diff | tail -n 1 | grep -q '^0 differ'; then
+      echo "Already matches '$name': nothing to apply."; exit 0
+    fi
+    backup="$CONFIG/_backup_$(date +%Y%m%d-%H%M%S)_pre-$name"
+    [ ! -e "$backup" ] || { echo "Backup $backup already exists." >&2; exit 1; }
+    mkdir -p "$backup"
+    cp -p "$LIVE" "$backup/GameUserSettings.ini"
+    echo "Backup: $backup"
+    merge "$f" apply ;;
+  -h|--help|help)
+    usage 0 ;;
+  *)
+    usage 1 >&2 ;;
+esac

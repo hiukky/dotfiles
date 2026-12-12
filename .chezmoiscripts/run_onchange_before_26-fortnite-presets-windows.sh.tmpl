@@ -1,0 +1,35 @@
+#!/bin/bash
+set -euo pipefail
+
+# Fortnite graphics presets, kept in .chezmoitemplates/fortnite-presets/ and
+# written to the Windows host next to the game's own config, in
+# %LOCALAPPDATA%\FortniteGame\Saved\Config\WindowsClient\_presets\<name>.preset.
+# That directory is outside $HOME, so it is a script's job and not a dotfile's.
+#
+# These are copies only: nothing here changes the game's live config
+# (GameUserSettings.ini). The game rewrites that file on exit, so applying a
+# preset is `fortnite-preset apply <name>` (dot_local/bin/executable_fortnite-preset),
+# with the game closed and a backup taken first. Same pattern as the Call of
+# Duty presets (run_onchange_before_23-cod-presets-windows.sh.tmpl).
+#
+# `run_onchange_` so editing a preset in the repo re-writes it, and a preset
+# the user saved by hand under another name in that directory is left alone.
+if ! grep -qi microsoft /proc/version 2>/dev/null; then
+  exit 0
+fi
+
+if ! command -v cmd.exe >/dev/null 2>&1; then
+  exit 0
+fi
+
+LOCAL_APP_DATA="$(wslpath "$(cmd.exe /c "echo %LOCALAPPDATA%" 2>/dev/null | tr -d '\r\n')")"
+DIR="$LOCAL_APP_DATA/FortniteGame/Saved/Config/WindowsClient/_presets"
+mkdir -p "$DIR"
+
+cat > "$DIR/competitive.preset" <<'EOF'
+{{ template "fortnite-presets/competitive.preset" . -}}
+EOF
+
+cat > "$DIR/quality.preset" <<'EOF'
+{{ template "fortnite-presets/quality.preset" . -}}
+EOF

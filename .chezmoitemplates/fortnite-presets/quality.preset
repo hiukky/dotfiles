@@ -1,0 +1,31 @@
+# quality -- UNMEASURED. competitive plus High textures, Medium effects and post processing, grass on; costs frames for a cleaner image.
+# Fortnite graphics preset: only the keys that define it, merged into
+# Saved/Config/WindowsClient/GameUserSettings.ini by `fortnite-preset apply`.
+# Format: an INI fragment -- [Section] headers, then Key=Value lines; each key
+# replaces the first line of that key inside the same section of the live file.
+# Machine: Ryzen 7 5700G, RTX 4060 Ti 8 GB, 2560x1440 @ 180 Hz (VRR), CPU-limited.
+# Scale for sg.*: 0 Low, 1 Medium, 2 High, 3 Epic.
+# Not here on purpose: the DLSS mode (DLSSQuality's numbers are unverified --
+# choose "Quality" in game) and the Performance renderer (DX11/es31 lives in a
+# section the game only writes once it is chosen in game).
+[/Script/FortniteGame.FortGameUserSettings]
+bUseDynamicResolution=False
+FrameRateLimit=165.000000
+LatencyTweak2=2
+bMotionBlur=False
+bShowGrass=True
+bUseNanite=False
+FortAntiAliasingMethod=DLSS
+bEnableDLSSFrameGeneration=False
+DesiredGlobalIlluminationQuality=0
+DesiredReflectionQuality=0
+[ScalabilityGroups]
+sg.ResolutionQuality=100
+sg.ViewDistanceQuality=3
+sg.ShadowQuality=0
+sg.GlobalIlluminationQuality=0
+sg.ReflectionQuality=0
+sg.PostProcessQuality=1
+sg.TextureQuality=2
+sg.EffectsQuality=1
+sg.FoliageQuality=1
